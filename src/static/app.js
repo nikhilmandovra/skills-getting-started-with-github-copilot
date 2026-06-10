@@ -12,6 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -25,9 +26,58 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>${details.description}</p>
           <p><strong>Schedule:</strong> ${details.schedule}</p>
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
+          <div class="participants-section">
+            <p><strong>Signed Up (${details.participants.length}):</strong></p>
+            <ul class="participants-list">
+              ${details.participants.map(participant => `
+                <li>
+                  <span class="participant-email">${participant}</span>
+                  <button type="button" class="participant-delete" data-participant="${participant}" data-activity="${name}" aria-label="Remove ${participant}">✕</button>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
         `;
 
         activitiesList.appendChild(activityCard);
+
+        activityCard.addEventListener("click", async (event) => {
+          const button = event.target.closest(".participant-delete");
+          if (!button) return;
+
+          const participantEmail = button.dataset.participant;
+          const activityName = button.dataset.activity;
+
+          try {
+            const deleteResponse = await fetch(
+              `/activities/${encodeURIComponent(activityName)}/signup?email=${encodeURIComponent(participantEmail)}`,
+              {
+                method: "DELETE",
+              }
+            );
+
+            const deleteResult = await deleteResponse.json();
+
+            if (deleteResponse.ok) {
+              messageDiv.textContent = deleteResult.message;
+              messageDiv.className = "success";
+              fetchActivities();
+            } else {
+              messageDiv.textContent = deleteResult.detail || "Unable to remove participant";
+              messageDiv.className = "error";
+            }
+
+            messageDiv.classList.remove("hidden");
+            setTimeout(() => {
+              messageDiv.classList.add("hidden");
+            }, 5000);
+          } catch (deleteError) {
+            messageDiv.textContent = "Failed to remove participant. Please try again.";
+            messageDiv.className = "error";
+            messageDiv.classList.remove("hidden");
+            console.error("Error removing participant:", deleteError);
+          }
+        });
 
         // Add option to select dropdown
         const option = document.createElement("option");
@@ -62,6 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
         messageDiv.textContent = result.message;
         messageDiv.className = "success";
         signupForm.reset();
+        fetchActivities();
       } else {
         messageDiv.textContent = result.detail || "An error occurred";
         messageDiv.className = "error";
